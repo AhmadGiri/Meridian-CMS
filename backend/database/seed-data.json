@@ -2,24 +2,24 @@
   "members": [
     {
       "id": 1,
-      "name": "Raka Pratama",
-      "email": "raka@mrd.id",
+      "name": "Admin",
+      "email": "admin@mrd.id",
       "role": "admin",
       "status": "active",
       "joinedDaysAgo": 334
     },
     {
       "id": 2,
-      "name": "Salsabila Putri",
-      "email": "salsa@mrd.id",
+      "name": "Ahmad Giri Saptanu",
+      "email": "giri@mrd.id",
       "role": "moderator",
       "status": "active",
       "joinedDaysAgo": 303
     },
     {
       "id": 3,
-      "name": "Dimas Anggara",
-      "email": "dimas@mrd.id",
+      "name": "Dennis Otniel Rorimpandey",
+      "email": "dennis@mrd.id",
       "role": "member",
       "status": "active",
       "joinedDaysAgo": 275

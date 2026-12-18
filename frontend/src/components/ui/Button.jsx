@@ -1,11 +1,12 @@
 import { cx } from '../../utils/helpers';
 
 const variants = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm',
-  secondary: 'bg-surface text-ink border border-line hover:bg-surface-2',
-  soft: 'bg-tint text-link hover:bg-brand-100 dark:hover:bg-brand-900',
-  ghost: 'text-muted hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700 shadow-sm',
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover shadow-xs',
+  secondary: 'border border-line bg-surface text-ink shadow-xs hover:bg-surface-2 hover:border-line-strong',
+  soft: 'bg-tint text-link hover:bg-line',
+  ghost: 'text-muted hover:bg-tint hover:text-ink',
+  'ghost-danger': 'text-muted hover:bg-danger-soft hover:text-danger',
+  danger: 'bg-danger text-on-danger hover:opacity-90 shadow-xs',
 };
 
 const sizes = {
@@ -14,28 +15,19 @@ const sizes = {
   icon: 'h-9 w-9',
 };
 
-export default function Button({
-  variant = 'primary',
-  size = 'md',
-  icon: Icon,
-  className = '',
-  type = 'button',
-  children,
-  ...props
-}) {
+export const buttonClass = ({ variant = 'primary', size = 'md', className = '' } = {}) =>
+  cx(
+    'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-semibold transition-colors duration-150',
+    'disabled:pointer-events-none disabled:opacity-50',
+    variants[variant],
+    sizes[size],
+    className,
+  );
+
+export default function Button({ variant, size = 'md', icon: Icon, className, type = 'button', children, ...props }) {
   return (
-    <button
-      type={type}
-      className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-lg font-medium transition-colors',
-        'disabled:pointer-events-none disabled:opacity-50',
-        variants[variant],
-        sizes[size],
-        className,
-      )}
-      {...props}
-    >
-      {Icon && <Icon size={size === 'sm' ? 15 : 17} aria-hidden="true" />}
+    <button type={type} className={buttonClass({ variant, size, className })} {...props}>
+      {Icon && <Icon size={16} aria-hidden="true" />}
       {children}
     </button>
   );

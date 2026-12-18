@@ -71,9 +71,9 @@ try {
   await conn.commit();
   console.log('Data demo berhasil dimasukkan.\n');
   console.log('Akun demo (kata sandi sama untuk semua):');
-  console.log(`  Admin      raka@mrd.id   / ${password}`);
-  console.log(`  Moderator  salsa@mrd.id  / ${password}`);
-  console.log(`  Member     bagas@mrd.id  / ${password}`);
+  console.log(`  Admin      admin@mrd.id   / ${password}`);
+  console.log(`  Moderator  giri@mrd.id  / ${password}`);
+  console.log(`  Member     dennis@mrd.id  / ${password}`);
 } catch (err) {
   await conn.rollback();
   console.error('Seed gagal:', err.message);

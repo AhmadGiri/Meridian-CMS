@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Megaphone, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import LoadingSkeleton from '../components/common/LoadingSkeleton.jsx';
+import useCreateIntent from '../hooks/useCreateIntent';
 import Button from '../components/ui/Button.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
@@ -10,7 +12,7 @@ import Input, { Checkbox, Select, Textarea } from '../components/ui/Input.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../hooks/useAuth';
-import { formatDateTime, timeAgo } from '../utils/helpers';
+import { focusFirstError, formatDateTime, timeAgo } from '../utils/helpers';
 
 const CATEGORIES = {
   info: { label: 'Info', tone: 'info' },
@@ -21,17 +23,19 @@ const CATEGORIES = {
 function AnnouncementFormModal({ onClose, onSubmit }) {
   const [form, setForm] = useState({ title: '', body: '', category: 'info', pinned: false });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.title.trim()) next.title = 'Judul wajib diisi';
     if (!form.body.trim()) next.body = 'Isi pengumuman wajib diisi';
     setErrors(next);
-    if (Object.keys(next).length) return;
-    onSubmit({ ...form, title: form.title.trim(), body: form.body.trim() });
-    onClose();
+    if (Object.keys(next).length) return focusFirstError(e.currentTarget);
+    setSaving(true);
+    if (await onSubmit({ ...form, title: form.title.trim(), body: form.body.trim() })) onClose();
+    else setSaving(false);
   };
 
   return (
@@ -44,8 +48,8 @@ function AnnouncementFormModal({ onClose, onSubmit }) {
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" form="announcement-form">
-            Terbitkan
+          <Button type="submit" form="announcement-form" disabled={saving}>
+            {saving ? 'Menerbitkan…' : 'Terbitkan'}
           </Button>
         </>
       }
@@ -71,8 +75,8 @@ function AnnouncementFormModal({ onClose, onSubmit }) {
 }
 
 export default function Announcements() {
-  const { announcements, getMember, addAnnouncement, deleteAnnouncement, toggleAnnouncementPin } = useApp();
-  const { user, can } = useAuth();
+  const { announcements, getMember, addAnnouncement, deleteAnnouncement, toggleAnnouncementPin, loading } = useApp();
+  const { can } = useAuth();
   const [composing, setComposing] = useState(false);
   const [deleting, setDeleting] = useState(null);
 
@@ -85,6 +89,7 @@ export default function Announcements() {
   );
 
   const canManage = can('announcement:manage');
+  useCreateIntent(can('announcement:create'), () => setComposing(true));
 
   return (
     <div>
@@ -100,23 +105,26 @@ export default function Announcements() {
         }
       />
 
-      {sorted.length === 0 ? (
+      {loading ? (
+        <LoadingSkeleton variant="table" count={4} />
+      ) : sorted.length === 0 ? (
         <div className="rounded-xl border bg-surface">
           <EmptyState
             icon={Megaphone}
             title="Belum ada pengumuman"
             description="Pengumuman dari admin dan moderator akan muncul di sini."
+            action={can('announcement:create') && <Button onClick={() => setComposing(true)}>Buat pengumuman</Button>}
           />
         </div>
       ) : (
-        <ul className="mx-auto max-w-3xl space-y-4">
+        <ul className="max-w-3xl space-y-4">
           {sorted.map((a) => {
             const author = getMember(a.authorId);
             const cat = CATEGORIES[a.category] ?? CATEGORIES.info;
             return (
               <li
                 key={a.id}
-                className={`rounded-xl border bg-surface p-5 ${a.pinned ? 'border-l-4 border-l-accent' : ''}`}
+                className={`rounded-xl border bg-surface p-5 ${a.pinned ? 'border-l-2 border-l-accent' : ''}`}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={cat.tone}>{cat.label}</Badge>
@@ -135,14 +143,14 @@ export default function Announcements() {
                       >
                         {a.pinned ? <PinOff size={16} /> : <Pin size={16} />}
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label="Hapus pengumuman" onClick={() => setDeleting(a)}>
-                        <Trash2 size={16} className="text-rose-600 dark:text-rose-400" />
+                      <Button variant="ghost-danger" size="icon" aria-label="Hapus pengumuman" onClick={() => setDeleting(a)}>
+                        <Trash2 size={16} />
                       </Button>
                     </div>
                   )}
                 </div>
 
-                <h2 className="mt-3 text-lg font-semibold leading-snug text-ink">{a.title}</h2>
+                <h2 className="mt-3 text-lg font-bold leading-snug text-ink">{a.title}</h2>
                 <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">{a.body}</p>
 
                 <div className="mt-4 flex items-center gap-2.5 border-t pt-3">
@@ -161,7 +169,7 @@ export default function Announcements() {
       )}
 
       {composing && (
-        <AnnouncementFormModal onClose={() => setComposing(false)} onSubmit={(data) => addAnnouncement(data, user.id)} />
+        <AnnouncementFormModal onClose={() => setComposing(false)} onSubmit={addAnnouncement} />
       )}
 
       <ConfirmDialog

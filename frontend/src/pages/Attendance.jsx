@@ -4,7 +4,9 @@ import { CalendarCheck, Check, ClipboardCheck, X } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader.jsx';
 import SearchBar from '../components/common/SearchBar.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
-import Button from '../components/ui/Button.jsx';
+import Button, { buttonClass } from '../components/ui/Button.jsx';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
+import LoadingSkeleton from '../components/common/LoadingSkeleton.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import { useApp } from '../context/AppContext.jsx';
@@ -14,23 +16,24 @@ import { cx, EVENT_STATUS, formatDate, getEventStatus } from '../utils/helpers';
 function Summary({ label, value, tone }) {
   const tones = {
     brand: 'text-link',
-    success: 'text-emerald-600 dark:text-emerald-400',
-    danger: 'text-rose-600 dark:text-rose-400',
+    success: 'text-success',
+    danger: 'text-danger',
     muted: 'text-muted',
   };
   return (
     <div className="rounded-xl border bg-surface px-4 py-3">
       <p className="text-sm text-muted">{label}</p>
-      <p className={cx('font-display text-2xl font-semibold', tones[tone])}>{value}</p>
+      <p className={cx('font-display text-2xl font-bold tabular-nums', tones[tone])}>{value}</p>
     </div>
   );
 }
 
 function ManageAttendance() {
-  const { events, members, attendance, setAttendanceStatus, markAllPresent } = useApp();
+  const { events, members, attendance, setAttendanceStatus, markAllPresent, loading } = useApp();
   const { eventId } = useParams();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [confirmAll, setConfirmAll] = useState(false);
 
   const selectable = useMemo(
     () => events.filter((e) => getEventStatus(e) !== 'upcoming').sort((a, b) => b.date.localeCompare(a.date)),
@@ -42,6 +45,8 @@ function ManageAttendance() {
     selectable.find((e) => getEventStatus(e) === 'ongoing') ??
     selectable[0];
 
+  if (loading) return <LoadingSkeleton variant="table" count={6} />;
+
   if (!selected) {
     return (
       <div className="rounded-xl border bg-surface">
@@ -50,8 +55,8 @@ function ManageAttendance() {
           title="Belum ada event yang bisa diabsen"
           description="Absensi dibuka mulai hari event berlangsung."
           action={
-            <Link to="/events">
-              <Button variant="secondary">Lihat event</Button>
+            <Link to="/events" className={buttonClass({ variant: 'secondary' })}>
+              Lihat event
             </Link>
           }
         />
@@ -77,7 +82,7 @@ function ManageAttendance() {
     <div className="grid gap-6 lg:grid-cols-12">
       <aside className="lg:col-span-4">
         <h2 className="mb-3 text-sm font-medium text-muted">Pilih event</h2>
-        <ul className="space-y-2">
+        <ul className="max-h-60 space-y-2 overflow-y-auto p-1 lg:max-h-none">
           {selectable.map((e) => {
             const active = e.id === selected.id;
             const meta = EVENT_STATUS[getEventStatus(e)];
@@ -88,8 +93,8 @@ function ManageAttendance() {
                   onClick={() => navigate(`/attendance/${e.id}`)}
                   aria-current={active ? 'true' : undefined}
                   className={cx(
-                    'w-full rounded-xl border p-3.5 text-left transition-colors',
-                    active ? 'border-brand-500 bg-tint' : 'bg-surface hover:border-brand-300',
+                    'w-full rounded-lg border p-3 text-left transition-colors',
+                    active ? 'border-primary bg-tint' : 'bg-surface hover:border-line-strong',
                   )}
                 >
                   <span className="flex items-start justify-between gap-2">
@@ -104,9 +109,9 @@ function ManageAttendance() {
         </ul>
       </aside>
 
-      <section className="space-y-4 lg:col-span-8">
+      <section className="min-w-0 space-y-4 lg:col-span-8">
         <div>
-          <h2 className="text-xl font-semibold text-ink">{selected.title}</h2>
+          <h2 className="text-xl font-bold text-ink">{selected.title}</h2>
           <p className="text-sm text-muted">
             {formatDate(selected.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, {selected.time} WIB
           </p>
@@ -121,7 +126,12 @@ function ManageAttendance() {
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <SearchBar className="flex-1" value={query} onChange={setQuery} placeholder="Cari nama anggota" />
-          <Button variant="soft" icon={Check} onClick={() => markAllPresent(selected.id, activeMembers.map((m) => m.id))}>
+          <Button variant="soft" icon={Check} onClick={() => {
+              // Menimpa catatan "Absen" perlu konfirmasi
+              if (absent > 0) setConfirmAll(true);
+              else markAllPresent(selected.id, activeMembers.map((m) => m.id));
+            }}
+          >
             Tandai semua hadir
           </Button>
         </div>
@@ -138,11 +148,11 @@ function ManageAttendance() {
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar name={m.name} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-32 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{m.name}</p>
                   {rsvped && <p className="text-sm text-muted">Sudah RSVP</p>}
                 </div>
-                <div className="flex gap-1.5" role="group" aria-label={`Absensi ${m.name}`}>
+                <div className="ml-auto flex gap-2" role="group" aria-label={`Absensi ${m.name}`}>
                   <button
                     type="button"
                     aria-pressed={status === 'present'}
@@ -150,8 +160,8 @@ function ManageAttendance() {
                     className={cx(
                       'flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors',
                       status === 'present'
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'text-muted hover:border-emerald-500 hover:text-emerald-600',
+                        ? 'border-success bg-success-soft text-success'
+                        : 'text-muted hover:border-success hover:text-success',
                     )}
                   >
                     <Check size={15} aria-hidden="true" /> Hadir
@@ -163,8 +173,8 @@ function ManageAttendance() {
                     className={cx(
                       'flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors',
                       status === 'absent'
-                        ? 'border-rose-600 bg-rose-600 text-white'
-                        : 'text-muted hover:border-rose-500 hover:text-rose-600',
+                        ? 'border-danger bg-danger-soft text-danger'
+                        : 'text-muted hover:border-danger hover:text-danger',
                     )}
                   >
                     <X size={15} aria-hidden="true" /> Absen
@@ -175,12 +185,22 @@ function ManageAttendance() {
           })}
         </ul>
       </section>
+
+      <ConfirmDialog
+        open={confirmAll}
+        onClose={() => setConfirmAll(false)}
+        onConfirm={() => markAllPresent(selected.id, activeMembers.map((m) => m.id))}
+        title="Tandai semua hadir?"
+        message={`${absent} anggota yang tercatat tidak hadir akan diubah menjadi hadir.`}
+        confirmLabel="Tandai hadir"
+        variant="primary"
+      />
     </div>
   );
 }
 
 function MyAttendance() {
-  const { events, attendance } = useApp();
+  const { events, attendance, loading } = useApp();
   const { user } = useAuth();
 
   const rows = events
@@ -194,6 +214,8 @@ function MyAttendance() {
   const counted = rows.filter((r) => r.status);
   const present = counted.filter((r) => r.status === 'present').length;
   const rate = counted.length ? Math.round((present / counted.length) * 100) : 0;
+
+  if (loading) return <LoadingSkeleton variant="table" count={6} />;
 
   return (
     <div className="space-y-4">

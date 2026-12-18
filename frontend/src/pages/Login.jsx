@@ -4,23 +4,24 @@ import Logo from '../components/common/Logo.jsx';
 import Button from '../components/ui/Button.jsx';
 import Input from '../components/ui/Input.jsx';
 import { useAuth } from '../hooks/useAuth';
-import { isValidEmail } from '../utils/helpers';
+import { focusFirstError, isValidEmail } from '../utils/helpers';
 
-function NodeMap() {
+// Garis bujur yang samar: satu-satunya ornamen di aplikasi
+function Meridians() {
   return (
-    <svg viewBox="0 0 400 300" className="w-full max-w-md" aria-hidden="true">
-      <g stroke="#78bbb0" strokeWidth="1.5" strokeOpacity="0.55" fill="none">
-        <path d="M70 70 L190 40 L300 90 L330 200 L210 250 L90 200 Z" />
-        <path d="M190 40 L210 250" />
-        <path d="M70 70 L330 200" />
-        <path d="M300 90 L90 200" />
+    <svg
+      viewBox="0 0 400 400"
+      className="pointer-events-none absolute -bottom-40 -right-40 hidden w-[36rem] opacity-25 lg:block"
+      aria-hidden="true"
+      fill="none"
+    >
+      <g className="stroke-sidebar-muted">
+        <circle cx="200" cy="200" r="190" />
+        <ellipse cx="200" cy="200" rx="140" ry="190" />
+        <ellipse cx="200" cy="200" rx="45" ry="190" />
+        <path d="M10 200h380M36 105h328M36 295h328" />
       </g>
-      <circle cx="70" cy="70" r="9" fill="#e9a23b" />
-      <circle cx="190" cy="40" r="6" fill="#a9d6cd" />
-      <circle cx="300" cy="90" r="8" fill="#ffffff" />
-      <circle cx="330" cy="200" r="6" fill="#a9d6cd" />
-      <circle cx="210" cy="250" r="10" fill="#ffffff" />
-      <circle cx="90" cy="200" r="7" fill="#78bbb0" />
+      <ellipse cx="200" cy="200" rx="95" ry="190" strokeWidth="2" className="stroke-sidebar-accent" />
     </svg>
   );
 }
@@ -45,7 +46,7 @@ export default function Login() {
     else if (!isValidEmail(form.email.trim())) next.email = 'Format email belum benar';
     if (!form.password) next.password = 'Kata sandi wajib diisi';
     setErrors(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) return focusFirstError(e.currentTarget);
 
     setSubmitting(true);
     try {
@@ -58,34 +59,32 @@ export default function Login() {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <section className="flex flex-col justify-between bg-brand-900 p-8 text-brand-100 dark:bg-brand-950 lg:p-12">
-        <div className="flex items-center gap-2.5">
-          <Logo className="h-9 w-9" />
-          <span className="font-display text-2xl font-semibold text-white">Meridian</span>
+    <div className="grid min-h-screen grid-rows-[auto_1fr] bg-surface lg:grid-cols-2 lg:grid-rows-1">
+      <section className="relative flex flex-col justify-between gap-8 overflow-hidden bg-sidebar p-6 text-sidebar-muted sm:p-8 lg:p-12">
+        <div className="flex items-center gap-3">
+          <Logo className="h-8 w-8" />
+          <span className="font-display text-xl font-bold text-sidebar-ink">Meridian</span>
         </div>
-
-        <div className="my-6 space-y-6">
-          <NodeMap />
-          <div>
-            <h1 className="max-w-md text-3xl font-semibold leading-tight text-white sm:text-4xl">
-              Anggota, event, dan obrolan komunitas dalam satu tempat.
-            </h1>
-            <p className="mt-3 max-w-md text-brand-200">
-              Catat siapa yang hadir, umumkan kabar penting, dan lihat komunitasmu tumbuh dari bulan ke bulan.
-            </p>
-          </div>
+        <div className="relative">
+          <h1 className="max-w-md text-2xl font-bold leading-tight text-sidebar-ink sm:text-4xl">
+            Anggota, event, dan obrolan komunitas dalam satu tempat.
+          </h1>
+          <p className="mt-4 hidden max-w-md sm:block">
+            Catat siapa yang hadir, umumkan kabar penting, dan lihat komunitasmu tumbuh dari bulan ke bulan.
+          </p>
         </div>
+        <p className="relative hidden text-sm lg:block">Komunitas Kopi & Kode</p>
+        <Meridians />
       </section>
 
-      <section className="flex items-center justify-center p-6 sm:p-12">
+      <section className="flex items-start justify-center p-6 sm:p-12 lg:items-center">
         <div className="w-full max-w-md">
-          <h2 className="text-2xl font-semibold text-ink">Masuk ke Meridian</h2>
+          <h2 className="text-2xl font-bold text-ink">Masuk ke Meridian</h2>
           <p className="mt-1 text-sm text-muted">Gunakan email dan kata sandi akunmu.</p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             {errors.form && (
-              <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+              <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
                 {errors.form}
               </div>
             )}

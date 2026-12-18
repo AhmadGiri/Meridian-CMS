@@ -1,16 +1,10 @@
-export default function Logo({ className = 'h-8 w-8' }) {
+// Tanda Meridian: bola dunia dengan satu garis bujur berwarna kuningan. Dipakai di latar navy.
+export default function Logo({ className = 'h-7 w-7' }) {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path
-        d="M9 10 L23 9 L16 23 Z"
-        fill="none"
-        stroke="#a9d6cd"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <circle cx="9" cy="10" r="3.5" fill="#e9a23b" />
-      <circle cx="23" cy="9" r="3" fill="#a9d6cd" />
-      <circle cx="16" cy="23" r="4" fill="#ffffff" />
+    <svg viewBox="0 0 32 32" className={`shrink-0 ${className}`} aria-hidden="true" fill="none" strokeWidth="2">
+      <circle cx="16" cy="16" r="13" className="stroke-sidebar-ink" />
+      <path d="M3 16h26" className="stroke-sidebar-ink" />
+      <ellipse cx="16" cy="16" rx="6" ry="13" className="stroke-sidebar-accent" />
     </svg>
   );
 }

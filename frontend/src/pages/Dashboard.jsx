@@ -3,16 +3,22 @@ import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { CalendarCheck, CalendarDays, MapPin, MessagesSquare, Pin, Users } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  MapPin,
+  Megaphone,
+  MessagesSquare,
+  Pin,
+  UserPlus,
+} from 'lucide-react';
+import { buttonClass } from '../components/ui/Button.jsx';
 import PageHeader from '../components/common/PageHeader.jsx';
 import LoadingSkeleton from '../components/common/LoadingSkeleton.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
@@ -20,9 +26,9 @@ import DateTile from '../components/ui/DateTile.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../hooks/useAuth';
-import { addDays, formatDate, getEventStatus, timeAgo, toDateStr, EVENT_STATUS } from '../utils/helpers';
+import { cx, formatDate, getEventStatus, timeAgo, toDateStr, EVENT_STATUS } from '../utils/helpers';
 
-const tooltipStyle = {
+const tooltipProps = {
   contentStyle: {
     background: 'var(--color-surface)',
     border: '1px solid var(--color-line)',
@@ -31,34 +37,53 @@ const tooltipStyle = {
     fontSize: 13,
   },
   labelStyle: { color: 'var(--color-ink)', fontWeight: 600 },
-  cursor: { fill: 'var(--color-surface-2)' },
+  itemStyle: { color: 'var(--color-ink)' },
+  cursor: { stroke: 'var(--color-line-strong)' },
 };
 const tick = { fill: 'var(--color-muted)', fontSize: 12 };
+const chartMargin = { top: 8, right: 8, left: -20, bottom: 0 };
 
-function StatCard({ icon: Icon, label, value, note }) {
+function Stat({ label, value, note }) {
   return (
-    <div className="rounded-xl border bg-surface p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">{label}</p>
-        <span className="grid h-9 w-9 place-items-center rounded-lg bg-tint text-link">
-          <Icon size={18} aria-hidden="true" />
-        </span>
-      </div>
-      <p className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">{value}</p>
-      <p className="mt-1 text-sm text-muted">{note}</p>
+    <div className="bg-surface p-4 lg:px-5">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="mt-1 font-display text-3xl font-bold tabular-nums text-ink">{value}</dd>
+      <dd className="mt-1 text-sm text-muted">{note}</dd>
     </div>
   );
 }
 
-function ChartCard({ title, description, className = '', children }) {
+function Panel({ title, description, to, className = '', children }) {
   return (
-    <section className={`rounded-xl border bg-surface p-5 ${className}`}>
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      <p className="mb-4 text-sm text-muted">{description}</p>
-      <div className="h-64">{children}</div>
+    <section className={cx('min-w-0 rounded-xl border bg-surface p-5', className)}>
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-bold text-ink">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+        </div>
+        {to && (
+          <Link to={to} className="shrink-0 text-sm font-semibold text-link hover:underline">
+            Lihat semua
+          </Link>
+        )}
+      </div>
+      {children}
     </section>
   );
 }
+
+function greeting(hour) {
+  if (hour < 11) return 'Selamat pagi';
+  if (hour < 15) return 'Selamat siang';
+  if (hour < 18) return 'Selamat sore';
+  return 'Selamat malam';
+}
+
+const QUICK_ACTIONS = [
+  { permission: 'event:create', to: '/events', label: 'Buat event', icon: CalendarPlus },
+  { permission: 'member:create', to: '/members', label: 'Tambah anggota', icon: UserPlus },
+  { permission: 'announcement:create', to: '/announcements', label: 'Buat pengumuman', icon: Megaphone },
+];
 
 export default function Dashboard() {
   const { members, events, attendance, announcements, threads, loading } = useApp();
@@ -72,7 +97,9 @@ export default function Dashboard() {
       active: members.filter((m) => m.status === 'active').length,
       upcoming: events.filter((e) => getEventStatus(e) !== 'done').length,
       rate: records.length ? Math.round((present / records.length) * 100) : 0,
-      replies: threads.reduce((sum, t) => sum + t.replies.length, 0),
+      recentPosts: [...threads, ...threads.flatMap((t) => t.replies)].filter(
+        (p) => Date.now() - new Date(p.createdAt).getTime() <= 30 * 86400000,
+      ).length,
     };
   }, [members, events, attendance, threads]);
 
@@ -88,44 +115,6 @@ export default function Dashboard() {
       };
     });
   }, [members]);
-
-  const attendancePerEvent = useMemo(
-    () =>
-      events
-        .filter((e) => getEventStatus(e) === 'done')
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-6)
-        .map((e) => {
-          const records = attendance.filter((a) => a.eventId === e.id);
-          const present = records.filter((a) => a.status === 'present').length;
-          return {
-            title: e.title,
-            label: formatDate(e.date, { day: 'numeric', month: 'short' }),
-            rate: records.length ? Math.round((present / records.length) * 100) : 0,
-          };
-        }),
-    [events, attendance],
-  );
-
-  const forumActivity = useMemo(() => {
-    const dayMs = 86400000;
-    const now = Date.now();
-    const stamps = {
-      threads: threads.map((t) => new Date(t.createdAt).getTime()),
-      replies: threads.flatMap((t) => t.replies.map((r) => new Date(r.createdAt).getTime())),
-    };
-    return Array.from({ length: 6 }, (_, idx) => {
-      const i = 5 - idx;
-      const end = now - i * 7 * dayMs;
-      const start = end - 7 * dayMs;
-      const inRange = (ts) => ts > start && ts <= end;
-      return {
-        label: formatDate(addDays(-(i * 7 + 6)), { day: 'numeric', month: 'short' }),
-        Thread: stamps.threads.filter(inRange).length,
-        Balasan: stamps.replies.filter(inRange).length,
-      };
-    });
-  }, [threads]);
 
   const upcomingEvents = useMemo(
     () =>
@@ -147,26 +136,21 @@ export default function Dashboard() {
   const showAnalytics = can('dashboard:analytics');
 
   const upcomingList = (
-    <section className="rounded-xl border bg-surface p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-base font-semibold text-ink">Event terdekat</h2>
-        <Link to="/events" className="text-sm font-medium text-link hover:underline">
-          Lihat semua
-        </Link>
-      </div>
+    <Panel title="Event terdekat" to="/events">
       {upcomingEvents.length === 0 ? (
         <EmptyState icon={CalendarDays} title="Belum ada event" description="Event yang dijadwalkan akan muncul di sini." />
       ) : (
-        <ul className="space-y-4">
+        <ul className="divide-y">
           {upcomingEvents.map((e) => {
             const status = EVENT_STATUS[getEventStatus(e)];
             return (
-              <li key={e.id} className="flex items-center gap-3">
+              <li key={e.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                 <DateTile date={e.date} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{e.title}</p>
-                  <p className="flex items-center gap-1 truncate text-sm text-muted">
-                    <MapPin size={13} aria-hidden="true" /> {e.location}
+                  <p className="truncate text-sm font-semibold text-ink">{e.title}</p>
+                  <p className="flex items-center gap-1 text-sm text-muted">
+                    <MapPin size={14} className="shrink-0" aria-hidden="true" />
+                    <span className="truncate">{e.location}</span>
                   </p>
                 </div>
                 <Badge tone={status.tone}>{status.label}</Badge>
@@ -175,130 +159,104 @@ export default function Dashboard() {
           })}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 
   const announcementList = (
-    <section className="rounded-xl border bg-surface p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-base font-semibold text-ink">Pengumuman terbaru</h2>
-        <Link to="/announcements" className="text-sm font-medium text-link hover:underline">
-          Lihat semua
-        </Link>
-      </div>
-      <ul className="divide-y">
-        {latestAnnouncements.map((a) => (
-          <li key={a.id} className="py-3 first:pt-0 last:pb-0">
-            <p className="flex items-start gap-1.5 text-sm font-medium text-ink">
-              {a.pinned && <Pin size={14} className="mt-0.5 shrink-0 text-accent" aria-label="Disematkan" />}
-              {a.title}
-            </p>
-            <p className="mt-0.5 text-sm text-muted">{timeAgo(a.createdAt)}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Panel title="Pengumuman terbaru" to="/announcements">
+      {latestAnnouncements.length === 0 ? (
+        <EmptyState icon={Megaphone} title="Belum ada pengumuman" description="Kabar dari pengurus akan muncul di sini." />
+      ) : (
+        <ul className="divide-y">
+          {latestAnnouncements.map((a) => (
+            <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+              <p className="flex items-start gap-2 text-sm font-semibold text-ink">
+                {a.pinned && <Pin size={14} className="mt-0.5 shrink-0 text-accent" aria-label="Disematkan" />}
+                {a.title}
+              </p>
+              <p className="mt-1 line-clamp-1 text-sm text-muted">{a.body}</p>
+              <p className="mt-1 text-xs text-muted">{timeAgo(a.createdAt)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
+
+  const actions = QUICK_ACTIONS.filter((item) => can(item.permission));
+  const now = new Date();
 
   return (
     <div>
       <PageHeader
-        title={`Halo, ${user.name.split(' ')[0]}`}
-        description="Ringkasan kondisi komunitas kamu hari ini."
+        title={`${greeting(now.getHours())}, ${user.name.split(' ')[0]}`}
+        description={formatDate(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        actions={
+          actions.length ? (
+            actions.map((item, i) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                state={{ create: true }}
+                className={buttonClass({ variant: i === 0 ? 'primary' : 'secondary' })}
+              >
+                <item.icon size={16} aria-hidden="true" />
+                {item.label}
+              </Link>
+            ))
+          ) : (
+            <>
+              <Link to="/events" className={buttonClass()}>
+                <CalendarDays size={16} aria-hidden="true" />
+                Lihat event
+              </Link>
+              <Link to="/forum" className={buttonClass({ variant: 'secondary' })}>
+                <MessagesSquare size={16} aria-hidden="true" />
+                Buka forum
+              </Link>
+            </>
+          )
+        }
       />
 
       {loading ? (
         <LoadingSkeleton variant="stats" />
       ) : (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard icon={Users} label="Anggota aktif" value={stats.active} note={`dari ${members.length} anggota terdaftar`} />
-            <StatCard icon={CalendarDays} label="Event mendatang" value={stats.upcoming} note="termasuk yang berlangsung hari ini" />
-            <StatCard icon={CalendarCheck} label="Rata-rata kehadiran" value={`${stats.rate}%`} note="dari semua event yang selesai" />
-            <StatCard icon={MessagesSquare} label="Thread forum" value={threads.length} note={`${stats.replies} balasan terkumpul`} />
-          </div>
+        <div className="space-y-5">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-line lg:grid-cols-4">
+            <Stat label="Total anggota" value={members.length} note={`${stats.active} aktif`} />
+            <Stat label="Event mendatang" value={stats.upcoming} note="termasuk hari ini" />
+            <Stat label="Tingkat kehadiran" value={`${stats.rate}%`} note="event yang selesai" />
+            <Stat label="Aktivitas komunitas" value={stats.recentPosts} note="postingan forum, 30 hari" />
+          </dl>
 
-          {showAnalytics ? (
-            <>
-              <div className="grid gap-4 lg:grid-cols-3">
-                <ChartCard
-                  className="lg:col-span-2"
-                  title="Pertumbuhan anggota"
-                  description="Total anggota di akhir tiap bulan"
-                >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={growth} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="growthFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--color-brand-500)" stopOpacity={0.3} />
-                          <stop offset="100%" stopColor="var(--color-brand-500)" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid stroke="var(--color-line)" vertical={false} />
-                      <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={tick} axisLine={false} tickLine={false} />
-                      <Tooltip {...tooltipStyle} formatter={(v) => [v, 'Anggota']} />
-                      <Area
-                        type="monotone"
-                        dataKey="total"
-                        stroke="var(--color-brand-500)"
-                        strokeWidth={2.5}
-                        fill="url(#growthFill)"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </ChartCard>
-
-                <ChartCard title="Kehadiran per event" description="Persentase anggota yang hadir">
-                  {attendancePerEvent.length === 0 ? (
-                    <EmptyState icon={CalendarCheck} title="Belum ada data absensi" />
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={attendancePerEvent} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                        <CartesianGrid stroke="var(--color-line)" vertical={false} />
-                        <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
-                        <YAxis domain={[0, 100]} unit="%" tick={tick} axisLine={false} tickLine={false} />
-                        <Tooltip
-                          {...tooltipStyle}
-                          formatter={(v) => [`${v}%`, 'Kehadiran']}
-                          labelFormatter={(l, payload) => payload?.[0]?.payload.title ?? l}
-                        />
-                        <Bar dataKey="rate" fill="var(--color-brand-500)" radius={[6, 6, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </ChartCard>
+          {showAnalytics && (
+            <Panel title="Pertumbuhan anggota" description="Total anggota di akhir tiap bulan">
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={growth} margin={chartMargin}>
+                    <CartesianGrid stroke="var(--color-line)" vertical={false} />
+                    <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={tick} axisLine={false} tickLine={false} />
+                    <Tooltip {...tooltipProps} formatter={(v) => [v, 'Anggota']} />
+                    <Area
+                      type="monotone"
+                      dataKey="total"
+                      stroke="var(--color-primary)"
+                      strokeWidth={2}
+                      fill="var(--color-primary)"
+                      fillOpacity={0.08}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
               </div>
-
-              <div className="grid gap-4 lg:grid-cols-3">
-                <ChartCard
-                  className="lg:col-span-2"
-                  title="Aktivitas forum"
-                  description="Thread dan balasan baru per minggu"
-                >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={forumActivity} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                      <CartesianGrid stroke="var(--color-line)" vertical={false} />
-                      <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={tick} axisLine={false} tickLine={false} />
-                      <Tooltip {...tooltipStyle} />
-                      <Legend wrapperStyle={{ fontSize: 13, color: 'var(--color-muted)' }} />
-                      <Bar dataKey="Thread" fill="var(--color-brand-500)" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="Balasan" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </ChartCard>
-                {upcomingList}
-              </div>
-
-              {announcementList}
-            </>
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {upcomingList}
-              {announcementList}
-            </div>
+            </Panel>
           )}
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            {upcomingList}
+            {announcementList}
+          </div>
         </div>
       )}
     </div>

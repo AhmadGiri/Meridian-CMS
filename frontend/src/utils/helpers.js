@@ -85,3 +85,8 @@ export const initials = (name = '') =>
     .toUpperCase();
 
 export const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+// Arahkan fokus ke isian pertama yang bermasalah setelah React merender pesan error
+export const focusFirstError = (form) => {
+  requestAnimationFrame(() => form.querySelector('[aria-invalid="true"]')?.focus());
+};

@@ -6,6 +6,7 @@ import SearchBar from '../components/common/SearchBar.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import LoadingSkeleton from '../components/common/LoadingSkeleton.jsx';
 import Button from '../components/ui/Button.jsx';
+import Tabs from '../components/common/Tabs.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import Modal from '../components/ui/Modal.jsx';
@@ -13,7 +14,7 @@ import Input, { Select, Textarea } from '../components/ui/Input.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../hooks/useAuth';
 import { THREAD_CATEGORIES } from '../constants/threads';
-import { cx, timeAgo } from '../utils/helpers';
+import { focusFirstError, timeAgo } from '../utils/helpers';
 
 export const CATEGORY_TONES = {
   Umum: 'brand',
@@ -27,17 +28,19 @@ const lastActivity = (t) => t.replies.at(-1)?.createdAt ?? t.createdAt;
 function ThreadFormModal({ onClose, onSubmit }) {
   const [form, setForm] = useState({ title: '', body: '', category: THREAD_CATEGORIES[0] });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.title.trim()) next.title = 'Judul thread wajib diisi';
     if (!form.body.trim()) next.body = 'Isi thread wajib diisi';
     setErrors(next);
-    if (Object.keys(next).length) return;
-    onSubmit({ ...form, title: form.title.trim(), body: form.body.trim() });
-    onClose();
+    if (Object.keys(next).length) return focusFirstError(e.currentTarget);
+    setSaving(true);
+    if (await onSubmit({ ...form, title: form.title.trim(), body: form.body.trim() })) onClose();
+    else setSaving(false);
   };
 
   return (
@@ -50,8 +53,8 @@ function ThreadFormModal({ onClose, onSubmit }) {
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" form="thread-form">
-            Terbitkan thread
+          <Button type="submit" form="thread-form" disabled={saving}>
+            {saving ? 'Menerbitkan…' : 'Terbitkan thread'}
           </Button>
         </>
       }
@@ -94,6 +97,7 @@ export default function Forum() {
   const handleCreate = async (data) => {
     const id = await addThread(data);
     if (id) navigate(`/forum/${id}`);
+    return Boolean(id);
   };
 
   return (
@@ -111,23 +115,12 @@ export default function Forum() {
       />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1 overflow-x-auto rounded-lg border bg-surface p-1" role="tablist" aria-label="Filter kategori">
-          {['Semua', ...THREAD_CATEGORIES].map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="tab"
-              aria-selected={category === c}
-              onClick={() => setCategory(c)}
-              className={cx(
-                'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                category === c ? 'bg-brand-600 text-white' : 'text-muted hover:text-ink',
-              )}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          items={['Semua', ...THREAD_CATEGORIES].map((c) => ({ key: c, label: c }))}
+          value={category}
+          onChange={setCategory}
+          label="Filter kategori"
+        />
         <SearchBar className="sm:w-72" value={query} onChange={setQuery} placeholder="Cari thread" />
       </div>
 
@@ -148,13 +141,13 @@ export default function Forum() {
             const author = getMember(t.authorId);
             return (
               <li key={t.id}>
-                <Link to={`/forum/${t.id}`} className="flex gap-4 px-4 py-4 transition-colors hover:bg-surface-2/70 sm:px-5">
+                <Link to={`/forum/${t.id}`} className="flex gap-4 px-4 py-4 transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2 sm:px-5">
                   <Avatar name={author?.name ?? '?'} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      {t.pinned && <Pin size={14} className="text-accent" aria-label="Disematkan" />}
+                      {t.pinned && <Pin size={14} className="text-muted" aria-label="Disematkan" />}
                       {t.locked && <Lock size={14} className="text-muted" aria-label="Dikunci" />}
-                      <h2 className="font-medium text-ink">{t.title}</h2>
+                      <h2 className="font-sans text-base font-bold text-ink">{t.title}</h2>
                     </div>
                     <p className="mt-1 line-clamp-1 text-sm text-muted">{t.body.replace(/\n+/g, ' ')}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">

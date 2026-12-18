@@ -12,7 +12,7 @@ export default function Pagination({ page, pageSize, total, onPageChange }) {
         Menampilkan {from}–{to} dari {total}
       </p>
       {pages > 1 && (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -30,8 +30,8 @@ export default function Pagination({ page, pageSize, total, onPageChange }) {
               aria-current={p === page ? 'page' : undefined}
               className={
                 p === page
-                  ? 'h-9 min-w-9 rounded-lg bg-brand-600 px-2 text-sm font-medium text-white'
-                  : 'h-9 min-w-9 rounded-lg px-2 text-sm text-muted hover:bg-surface-2 hover:text-ink'
+                  ? 'h-9 min-w-9 rounded-lg bg-primary px-2 text-sm font-semibold text-on-primary'
+                  : 'h-9 min-w-9 rounded-lg px-2 text-sm text-muted hover:bg-tint hover:text-ink'
               }
             >
               {p}

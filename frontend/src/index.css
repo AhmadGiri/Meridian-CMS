@@ -1,44 +1,90 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
+/*
+  Midnight Atlas. Komponen hanya memakai token semantik di bawah ini.
+  Palet bawaan Tailwind dimatikan agar warna di luar sistem tidak bisa dipakai.
+*/
 @theme {
+  --color-*: initial;
+
   --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, sans-serif;
+  --font-display: "Manrope", "Figtree", ui-sans-serif, sans-serif;
 
-  --color-brand-50: #eef7f5;
-  --color-brand-100: #d4ebe6;
-  --color-brand-200: #a9d6cd;
-  --color-brand-300: #78bbb0;
-  --color-brand-400: #479d91;
-  --color-brand-500: #2d8277;
-  --color-brand-600: #226861;
-  --color-brand-700: #1d5450;
-  --color-brand-800: #1a4441;
-  --color-brand-900: #15393a;
-  --color-brand-950: #0b2224;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
 
-  --color-accent: #e9a23b;
+  --shadow-xs: 0 1px 2px rgb(16 26 41 / 0.06);
+  --shadow-lg: 0 12px 32px -8px rgb(16 26 41 / 0.22);
 
-  --color-canvas: #f1f4f3;
+  --color-canvas: #f3f5f7;
   --color-surface: #ffffff;
-  --color-surface-2: #f6f8f7;
-  --color-line: #e0e6e4;
-  --color-ink: #17262a;
-  --color-muted: #62747a;
-  --color-tint: #e6f3f0;
-  --color-link: #1d5450;
+  --color-surface-2: #f8f9fb;
+  --color-line: #e1e7ed;
+  --color-line-strong: #8a99ac;
+  --color-ink: #202d3b;
+  /* Sedikit lebih gelap dari #718096 agar teks kecil lolos kontras 4.5:1 */
+  --color-muted: #5b6b80;
+
+  --color-primary: #253b56;
+  --color-primary-hover: #1b2e46;
+  --color-on-primary: #ffffff;
+  --color-secondary: #52718a;
+  --color-accent: #c5a46d;
+  --color-tint: #e9eef4;
+  --color-link: #253b56;
+
+  --color-success: #1f6b4f;
+  --color-success-soft: #e6f2ec;
+  --color-warning: #7d560f;
+  --color-warning-soft: #f7efdd;
+  --color-danger: #a8323a;
+  --color-danger-soft: #fbebec;
+  --color-on-danger: #ffffff;
+  --color-info: #35607d;
+  --color-info-soft: #e8f0f6;
+
+  --color-sidebar: #17243a;
+  --color-sidebar-ink: #ffffff;
+  --color-sidebar-muted: #a9b6c9;
+  --color-sidebar-hover: rgb(255 255 255 / 0.06);
+  --color-sidebar-active: rgb(255 255 255 / 0.1);
+  --color-sidebar-line: rgb(255 255 255 / 0.1);
+  --color-sidebar-accent: #c5a46d;
+
+  --color-scrim: rgb(10 17 28 / 0.55);
 }
 
 .dark {
-  --color-canvas: #0b1517;
-  --color-surface: #122022;
-  --color-surface-2: #172a2c;
-  --color-line: #233a3c;
-  --color-ink: #e8f0ee;
-  --color-muted: #94a9a9;
-  --color-tint: #17302f;
-  --color-link: #8fd0c5;
+  --color-canvas: #111b29;
+  --color-surface: #192638;
+  --color-surface-2: #1e2d42;
+  --color-line: #2b3b50;
+  --color-line-strong: #687d99;
+  --color-ink: #e8edf3;
+  --color-muted: #9aaabc;
+
+  --color-primary: #a9c5d3;
+  --color-primary-hover: #c0d5df;
+  --color-on-primary: #101a29;
+  --color-accent: #d2b47e;
+  --color-tint: #24374f;
+  --color-link: #a9c5d3;
+
+  --color-success: #82ccaa;
+  --color-success-soft: #19372f;
+  --color-warning: #e0bd7a;
+  --color-warning-soft: #353021;
+  --color-danger: #f2a0a6;
+  --color-danger-soft: #3c232d;
+  --color-on-danger: #101a29;
+  --color-info: #9fc4de;
+  --color-info-soft: #1f364c;
+
+  --color-sidebar: #101a29;
+  --color-sidebar-accent: #d2b47e;
+
+  --color-scrim: rgb(4 8 14 / 0.7);
 }
 
 @layer base {
@@ -50,6 +96,7 @@
 
   html {
     color-scheme: light;
+    background-color: var(--color-canvas);
   }
   html.dark {
     color-scheme: dark;
@@ -66,19 +113,36 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+  }
+
+  button:not(:disabled),
+  [role="button"],
+  select:not(:disabled) {
+    cursor: pointer;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand-500);
+    outline: 2px solid var(--color-secondary);
     outline-offset: 2px;
   }
+  .dark :focus-visible {
+    outline-color: var(--color-primary);
+  }
+}
+
+/* Aktif hanya sesaat ketika tema berganti (lihat hooks/useTheme.js) */
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, fill 180ms ease,
+    stroke 180ms ease !important;
 }
 
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -87,7 +151,7 @@
 }
 
 .animate-pop-in {
-  animation: pop-in 0.18s ease-out;
+  animation: pop-in 0.16s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

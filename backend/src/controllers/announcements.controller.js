@@ -11,7 +11,7 @@ const findOne = async (id) => {
 };
 
 export async function list(_req, res) {
-    const [rows] = await pool.query('SELECT * FROM announcement ORDER BY pinned DESC, created_at DESC');
+    const [rows] = await pool.query('SELECT * FROM announcements ORDER BY pinned DESC, created_at DESC');
     res.json(rows.map(S.announcement));
 }
 

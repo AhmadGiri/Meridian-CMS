@@ -2,7 +2,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import EmptyState from '../components/common/EmptyState.jsx';
-import Button from '../components/ui/Button.jsx';
+import { buttonClass } from '../components/ui/Button.jsx';
 
 export default function ProtectedRoute({ children, permission }) {
   const { user, can, initializing } = useAuth();
@@ -19,8 +19,8 @@ export default function ProtectedRoute({ children, permission }) {
         title="Kamu belum punya akses ke halaman ini"
         description="Hubungi admin komunitas kalau kamu merasa perlu akses."
         action={
-          <Link to="/dashboard">
-            <Button variant="secondary">Kembali ke dashboard</Button>
+          <Link to="/dashboard" className={buttonClass({ variant: 'secondary' })}>
+            Kembali ke dashboard
           </Link>
         }
       />

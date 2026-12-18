@@ -15,7 +15,8 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../hooks/useAuth';
 import { ROLES, ROLE_KEYS } from '../utils/permissions';
-import { formatDate, isValidEmail } from '../utils/helpers';
+import useCreateIntent from '../hooks/useCreateIntent';
+import { focusFirstError, formatDate, isValidEmail } from '../utils/helpers';
 
 const PAGE_SIZE = 8;
 
@@ -28,10 +29,11 @@ function MemberFormModal({ member, members, canSetRole, onClose, onSubmit }) {
     password: '',
   });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const next = {};
     if (!form.name.trim()) next.name = 'Nama wajib diisi';
@@ -42,11 +44,12 @@ function MemberFormModal({ member, members, canSetRole, onClose, onSubmit }) {
     if (!member && form.password.length < 6) next.password = 'Kata sandi minimal 6 karakter';
     else if (member && form.password && form.password.length < 6) next.password = 'Kata sandi minimal 6 karakter';
     setErrors(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) return focusFirstError(e.currentTarget);
     const payload = { ...form, name: form.name.trim(), email: form.email.trim() };
     if (!payload.password) delete payload.password;
-    onSubmit(payload);
-    onClose();
+    setSaving(true);
+    if (await onSubmit(payload)) onClose();
+    else setSaving(false);
   };
 
   return (
@@ -59,8 +62,8 @@ function MemberFormModal({ member, members, canSetRole, onClose, onSubmit }) {
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" form="member-form">
-            {member ? 'Simpan perubahan' : 'Tambah anggota'}
+          <Button type="submit" form="member-form" disabled={saving}>
+            {saving ? 'Menyimpan…' : member ? 'Simpan perubahan' : 'Tambah anggota'}
           </Button>
         </>
       }
@@ -126,6 +129,7 @@ export default function Members() {
 
   const canEdit = can('member:edit');
   const canDelete = can('member:delete');
+  useCreateIntent(can('member:create'), () => setFormState({}));
 
   const columns = [
     {
@@ -168,8 +172,8 @@ export default function Members() {
             </Button>
           )}
           {canDelete && m.id !== user.id && (
-            <Button variant="ghost" size="icon" aria-label={`Hapus ${m.name}`} onClick={() => setDeleting(m)}>
-              <Trash2 size={16} className="text-rose-600 dark:text-rose-400" />
+            <Button variant="ghost-danger" size="icon" aria-label={`Hapus ${m.name}`} onClick={() => setDeleting(m)}>
+              <Trash2 size={16} />
             </Button>
           )}
         </div>
@@ -178,8 +182,8 @@ export default function Members() {
   }
 
   const handleSubmit = (data) => {
-    if (formState.member) updateMember(formState.member.id, data);
-    else addMember(data);
+    if (formState.member) return updateMember(formState.member.id, data);
+    return addMember(data);
   };
 
   return (

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Heart, Lock, LockOpen, MessagesSquare, Pin, PinOff, Send, Trash2 } from 'lucide-react';
 import EmptyState from '../components/common/EmptyState.jsx';
-import Button from '../components/ui/Button.jsx';
+import Button, { buttonClass } from '../components/ui/Button.jsx';
+import LoadingSkeleton from '../components/common/LoadingSkeleton.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
 import { Textarea } from '../components/ui/Input.jsx';
@@ -10,19 +11,22 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useAuth } from '../hooks/useAuth';
 import { CATEGORY_TONES } from './Forum.jsx';
-import { cx, formatDateTime, timeAgo } from '../utils/helpers';
+import { cx, focusFirstError, formatDateTime, timeAgo } from '../utils/helpers';
 
 export default function ThreadDetail() {
   const { threadId } = useParams();
   const navigate = useNavigate();
-  const { threads, getMember, addReply, toggleLike, toggleThreadFlag, deleteThread } = useApp();
+  const { threads, getMember, addReply, toggleLike, toggleThreadFlag, deleteThread, loading } = useApp();
   const { user, can } = useAuth();
 
   const [reply, setReply] = useState('');
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const thread = threads.find((t) => t.id === threadId);
+
+  if (loading) return <LoadingSkeleton variant="table" count={3} />;
 
   if (!thread) {
     return (
@@ -32,8 +36,8 @@ export default function ThreadDetail() {
           title="Thread tidak ditemukan"
           description="Thread ini mungkin sudah dihapus."
           action={
-            <Link to="/forum">
-              <Button variant="secondary">Kembali ke forum</Button>
+            <Link to="/forum" className={buttonClass({ variant: 'secondary' })}>
+              Kembali ke forum
             </Link>
           }
         />
@@ -47,19 +51,21 @@ export default function ThreadDetail() {
   const canDelete = moderator || thread.authorId === user.id;
   const canReply = can('thread:create') && !thread.locked;
 
-  const submitReply = (e) => {
+  const submitReply = async (e) => {
     e.preventDefault();
     if (!reply.trim()) {
       setError('Tulis balasanmu dulu');
+      focusFirstError(e.currentTarget);
       return;
     }
-    addReply(thread.id, user.id, reply.trim());
-    setReply('');
     setError('');
+    setSending(true);
+    if (await addReply(thread.id, user.id, reply.trim())) setReply('');
+    setSending(false);
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <Link to="/forum" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline">
         <ArrowLeft size={16} aria-hidden="true" /> Kembali ke forum
       </Link>
@@ -79,7 +85,7 @@ export default function ThreadDetail() {
           )}
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold leading-snug text-ink">{thread.title}</h1>
+        <h1 className="mt-3 text-2xl font-bold leading-snug text-ink">{thread.title}</h1>
 
         <div className="mt-3 flex items-center gap-2.5">
           <Avatar name={author?.name ?? '?'} size="sm" />
@@ -98,7 +104,7 @@ export default function ThreadDetail() {
             onClick={() => toggleLike(thread.id, user.id)}
             className={cx(
               'flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors',
-              liked ? 'border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300' : 'text-muted hover:text-ink',
+              liked ? 'border-danger/40 bg-danger-soft text-danger' : 'text-muted hover:bg-tint hover:text-ink',
             )}
           >
             <Heart size={16} className={liked ? 'fill-current' : ''} aria-hidden="true" />
@@ -136,7 +142,7 @@ export default function ThreadDetail() {
       </article>
 
       <section className="mt-8" aria-labelledby="replies-heading">
-        <h2 id="replies-heading" className="mb-4 text-lg font-semibold text-ink">
+        <h2 id="replies-heading" className="mb-4 text-lg font-bold text-ink">
           {thread.replies.length} balasan
         </h2>
 
@@ -179,8 +185,8 @@ export default function ThreadDetail() {
                 placeholder="Bagikan pendapat atau jawabanmu"
               />
               <div className="flex justify-end">
-                <Button type="submit" icon={Send}>
-                  Kirim balasan
+                <Button type="submit" icon={Send} disabled={sending}>
+                  {sending ? 'Mengirim…' : 'Kirim balasan'}
                 </Button>
               </div>
             </form>

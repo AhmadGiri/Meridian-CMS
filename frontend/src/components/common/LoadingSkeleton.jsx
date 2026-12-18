@@ -1,7 +1,7 @@
 import { cx } from '../../utils/helpers';
 
 export function Skeleton({ className = '' }) {
-  return <div className={cx('animate-pulse rounded-md bg-line', className)} />;
+  return <div className={cx('animate-pulse rounded-md bg-tint', className)} />;
 }
 
 function TableRows({ count }) {
@@ -28,7 +28,7 @@ function Cards({ count }) {
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="space-y-4 rounded-xl border bg-surface p-5">
           <div className="flex gap-3">
-            <Skeleton className="h-14 w-14 rounded-xl" />
+            <Skeleton className="h-14 w-12 rounded-lg" />
             <div className="flex-1 space-y-2 pt-1">
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-3 w-1/2" />
@@ -46,9 +46,9 @@ function Cards({ count }) {
 function Stats() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-line lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="space-y-3 rounded-xl border bg-surface p-5">
+          <div key={i} className="space-y-3 bg-surface p-4">
             <Skeleton className="h-3.5 w-1/2" />
             <Skeleton className="h-8 w-1/3" />
             <Skeleton className="h-3 w-2/3" />
@@ -64,6 +64,14 @@ function Stats() {
 }
 
 export default function LoadingSkeleton({ variant = 'table', count = 6 }) {
+  return (
+    <div role="status" aria-label="Memuat data">
+      <Variant variant={variant} count={count} />
+    </div>
+  );
+}
+
+function Variant({ variant, count }) {
   if (variant === 'cards') return <Cards count={count} />;
   if (variant === 'stats') return <Stats />;
   return <TableRows count={count} />;

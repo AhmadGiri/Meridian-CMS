@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import useLocalStorage from '../hooks/useLocalStorage';
+import useTheme from '../hooks/useTheme';
 import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { uid } from '../utils/helpers';
@@ -19,16 +19,9 @@ export function AppProvider({ children }) {
   const [threads, setThreads] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [theme, setTheme] = useLocalStorage('theme', () =>
-    window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
-  );
+  const [loadError, setLoadError] = useState(null);
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [toasts, setToasts] = useState([]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  }, [theme]);
-
-  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   /* ---------- toast ---------- */
   const dismissToast = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
@@ -36,7 +29,7 @@ export function AppProvider({ children }) {
     (message, type = 'success') => {
       const id = uid('toast');
       setToasts((t) => [...t, { id, message, type }]);
-      setTimeout(() => dismissToast(id), 3200);
+      setTimeout(() => dismissToast(id), type === 'error' ? 6000 : 3200);
     },
     [dismissToast],
   );
@@ -65,16 +58,30 @@ export function AppProvider({ children }) {
       setAnnouncements([]);
       setThreads([]);
       setLoading(true);
+      setLoadError(null);
       return;
     }
     let cancelled = false;
+    setLoadError(null);
     refresh()
-      .catch((err) => !cancelled && toast(err.message, 'error'))
+      .catch((err) => !cancelled && setLoadError(err.message))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [userId, refresh, toast]);
+  }, [userId, refresh]);
+
+  const retryLoad = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      await refresh();
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [refresh]);
 
   const run = useCallback(
     async (action, successMessage) => {
@@ -96,13 +103,15 @@ export function AppProvider({ children }) {
   const addMember = async (data) => {
     const created = await run(() => api.post('/members', data), 'Anggota ditambahkan');
     if (created) setMembers((prev) => [...prev, created]);
+    return Boolean(created);
   };
 
   const updateMember = async (id, data, message = 'Perubahan disimpan') => {
     const updated = await run(() => api.put(`/members/${id}`, data), message);
-    if (!updated) return;
+    if (!updated) return false;
     setMembers((prev) => replaceById(prev, updated));
     if (id === user?.id) refreshUser();
+    return true;
   };
 
   const deleteMember = async (id) => {
@@ -117,11 +126,13 @@ export function AppProvider({ children }) {
   const addEvent = async (data) => {
     const created = await run(() => api.post('/events', data), 'Event dibuat');
     if (created) setEvents((prev) => [...prev, created]);
+    return Boolean(created);
   };
 
   const updateEvent = async (id, data) => {
     const updated = await run(() => api.put(`/events/${id}`, data), 'Perubahan disimpan');
     if (updated) setEvents((prev) => replaceById(prev, updated));
+    return Boolean(updated);
   };
 
   const deleteEvent = async (id) => {
@@ -165,6 +176,7 @@ export function AppProvider({ children }) {
   const addAnnouncement = async (data) => {
     const created = await run(() => api.post('/announcements', data), 'Pengumuman diterbitkan');
     if (created) setAnnouncements((prev) => [created, ...prev]);
+    return Boolean(created);
   };
 
   const deleteAnnouncement = async (id) => {
@@ -194,6 +206,7 @@ export function AppProvider({ children }) {
   const addReply = async (threadId, _authorId, body) => {
     const updated = await run(() => api.post(`/threads/${threadId}/replies`, { body }), 'Balasan terkirim');
     if (updated) setThreads((prev) => replaceById(prev, updated));
+    return Boolean(updated);
   };
 
   const toggleLike = async (threadId) => {
@@ -220,8 +233,11 @@ export function AppProvider({ children }) {
     announcements,
     threads,
     loading,
+    loadError,
+    retryLoad,
     theme,
-    toggleTheme,
+    resolvedTheme,
+    setTheme,
     toast,
     refresh,
     getMember,

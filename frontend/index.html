@@ -3,21 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F3F5F7" />
     <title>Meridian - Community Manager</title>
+    <style>
+      /* Warna dasar sebelum CSS utama termuat, supaya tema tidak berkedip */
+      html { background: #f3f5f7; color-scheme: light; }
+      html.dark { background: #111b29; color-scheme: dark; }
+    </style>
+    <script>
+      (function () {
+        var pref = 'system';
+        try {
+          var saved = JSON.parse(localStorage.getItem('cms:theme'));
+          if (saved === 'light' || saved === 'dark') pref = saved;
+        } catch (e) {}
+        var dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#111B29' : '#F3F5F7';
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Figtree:wght@400..700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&family=Manrope:wght@500..800&display=swap"
       rel="stylesheet"
     />
-    <script>
-      try {
-        var t = JSON.parse(localStorage.getItem('cms:theme'));
-        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark');
-        }
-      } catch (e) {}
-    </script>
   </head>
   <body>
     <div id="root"></div>

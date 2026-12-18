@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Check, Minus, ShieldCheck } from 'lucide-react';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
+import LoadingSkeleton from '../components/common/LoadingSkeleton.jsx';
 import PageHeader from '../components/common/PageHeader.jsx';
 import DataTable from '../components/common/DataTable.jsx';
 import Avatar from '../components/ui/Avatar.jsx';
@@ -9,7 +12,8 @@ import { useAuth } from '../hooks/useAuth';
 import { PERMISSIONS, ROLES, ROLE_KEYS } from '../utils/permissions';
 
 export default function Roles() {
-  const { members, updateMember } = useApp();
+  const { members, updateMember, loading } = useApp();
+  const [pending, setPending] = useState(null); // { member, role }
   const { user, can } = useAuth();
   const canManage = can('role:manage');
 
@@ -42,9 +46,7 @@ export default function Roles() {
           value={m.role}
           disabled={!canManage || m.id === user.id}
           title={m.id === user.id ? 'Kamu tidak bisa mengubah peranmu sendiri' : undefined}
-          onChange={(e) =>
-            updateMember(m.id, { role: e.target.value }, `Peran ${m.name} diubah menjadi ${ROLES[e.target.value].label}`)
-          }
+          onChange={(e) => setPending({ member: m, role: e.target.value })}
         >
           {ROLE_KEYS.map((r) => (
             <option key={r} value={r}>
@@ -60,14 +62,14 @@ export default function Roles() {
     <div className="space-y-8">
       <PageHeader title="Peran & akses" description="Atur siapa yang boleh melakukan apa di komunitas." />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-px overflow-hidden rounded-xl border bg-line md:grid-cols-3">
         {ROLE_KEYS.map((r) => (
-          <div key={r} className="rounded-xl border bg-surface p-5">
+          <div key={r} className="bg-surface p-5">
             <div className="flex items-center justify-between">
               <Badge tone={ROLES[r].tone} icon={ShieldCheck}>
                 {ROLES[r].label}
               </Badge>
-              <p className="font-display text-2xl font-semibold text-ink">{counts[r]}</p>
+              <p className="font-display text-2xl font-bold tabular-nums text-ink">{counts[r]}</p>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted">{ROLES[r].description}</p>
           </div>
@@ -75,17 +77,17 @@ export default function Roles() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-ink">Matriks hak akses</h2>
+        <h2 className="mb-3 text-lg font-bold text-ink">Matriks hak akses</h2>
         <div className="overflow-hidden rounded-xl border bg-surface">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-surface-2 text-left text-muted">
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-3 py-3 font-semibold sm:px-4">
                     Aksi
                   </th>
                   {ROLE_KEYS.map((r) => (
-                    <th key={r} scope="col" className="px-4 py-3 text-center font-medium">
+                    <th key={r} scope="col" className="px-1 py-3 text-center text-xs font-semibold sm:px-4 sm:text-sm">
                       {ROLES[r].label}
                     </th>
                   ))}
@@ -94,13 +96,13 @@ export default function Roles() {
               <tbody className="divide-y">
                 {Object.entries(PERMISSIONS).map(([key, perm]) => (
                   <tr key={key}>
-                    <td className="px-4 py-3 text-ink">{perm.label}</td>
+                    <td className="px-3 py-3 text-ink sm:px-4">{perm.label}</td>
                     {ROLE_KEYS.map((r) => (
-                      <td key={r} className="px-4 py-3 text-center">
+                      <td key={r} className="px-1 py-3 text-center sm:px-4">
                         {perm.roles.includes(r) ? (
-                          <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" aria-label="Diizinkan" />
+                          <Check size={18} className="mx-auto text-success" aria-label="Diizinkan" />
                         ) : (
-                          <Minus size={18} className="mx-auto text-muted/50" aria-label="Tidak diizinkan" />
+                          <Minus size={18} className="mx-auto text-line-strong" aria-label="Tidak diizinkan" />
                         )}
                       </td>
                     ))}
@@ -113,10 +115,26 @@ export default function Roles() {
       </section>
 
       <section>
-        <h2 className="mb-1 text-lg font-semibold text-ink">Atur peran anggota</h2>
+        <h2 className="mb-1 text-lg font-bold text-ink">Atur peran anggota</h2>
         <p className="mb-3 text-sm text-muted">Perubahan langsung berlaku di sesi anggota yang bersangkutan.</p>
-        <DataTable columns={columns} rows={members} />
+        {loading ? (
+          <LoadingSkeleton variant="table" count={5} />
+        ) : (
+          <DataTable columns={columns} rows={members} />
+        )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(pending)}
+        onClose={() => setPending(null)}
+        onConfirm={() =>
+          updateMember(pending.member.id, { role: pending.role }, `Peran ${pending.member.name} diubah menjadi ${ROLES[pending.role].label}`)
+        }
+        title="Ubah peran anggota?"
+        message={pending ? `Peran ${pending.member.name} akan menjadi ${ROLES[pending.role].label}. Hak aksesnya langsung berubah.` : ''}
+        confirmLabel="Ubah peran"
+        variant="primary"
+      />
     </div>
   );
 }
